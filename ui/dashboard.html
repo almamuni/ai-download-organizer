@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Download Organizer</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico" />
+<style>
+  :root {
+    --bg: #070913;
+    --bg-card: rgba(18, 25, 43, 0.75);
+    --bg-card-hover: rgba(28, 38, 64, 0.85);
+    --bg-input: #0b101f;
+    --border: rgba(148, 163, 184, 0.12);
+    --border-strong: rgba(148, 163, 184, 0.24);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #3b82f6;
+    --accent-2: #6366f1;
+    --accent-glow: rgba(59, 130, 246, 0.25);
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --purple: #a855f7;
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at 10% 10%, rgba(59, 130, 246, 0.10), transparent 40%),
+                radial-gradient(circle at 90% 90%, rgba(168, 85, 247, 0.08), transparent 40%),
+                var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    user-select: none;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 220px;
+    min-width: 200px;
+    background: rgba(9, 13, 26, 0.95);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 16px 10px;
+    flex-shrink: 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+
+  .brand-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid;
+    place-items: center;
+    box-shadow: 0 4px 16px var(--accent-glow);
+    flex-shrink: 0;
+  }
+
+  .brand h1 { font-size: 13.5px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+  .brand span { font-size: 11px; color: var(--muted); }
+
+  .nav { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+
+  .nav-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 11px;
+    border-radius: 9px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-align: left;
+  }
+
+  .nav-btn:hover { background: rgba(148, 163, 184, 0.07); color: var(--text); }
+  .nav-btn.active {
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.20), rgba(99, 102, 241, 0.14));
+    color: #fff;
+    border: 1px solid rgba(99, 102, 241, 0.3);
+    box-shadow: 0 3px 12px rgba(59, 130, 246, 0.10);
+  }
+
+  .nav-btn svg { width: 17px; height: 17px; opacity: 0.9; }
+
+  .sidebar-footer {
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(11, 16, 31, 0.85);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--warning);
+    flex-shrink: 0;
+  }
+
+  .dot.running {
+    background: var(--success);
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4); }
+    50% { box-shadow: 0 0 0 5px rgba(34, 197, 94, 0); }
+  }
+
+  /* Main */
+  .main {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 22px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .main::-webkit-scrollbar, .log-box::-webkit-scrollbar, .table-wrap::-webkit-scrollbar { width: 6px; }
+  .main::-webkit-scrollbar-thumb, .log-box::-webkit-scrollbar-thumb, .table-wrap::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.2);
+    border-radius: 99px;
+  }
+
+  .page { display: none; flex-direction: column; gap: 16px; animation: fadeIn 0.15s ease; }
+  .page.active { display: flex; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+  }
+
+  .page-header h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .page-header p { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+  .btn-group { display: flex; gap: 7px; flex-wrap: wrap; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 13px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .btn:hover { background: var(--bg-card-hover); border-color: var(--border-strong); transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 3px 12px var(--accent-glow);
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+
+  .btn-success { background: linear-gradient(135deg, #22c55e, #16a34a); border-color: transparent; color: #052e16; }
+  .btn-danger { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.3); color: #fca5a5; }
+  .btn-danger:hover { background: rgba(239, 68, 68, 0.22); }
+
+  .btn-busy {
+    background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+    border-color: #f87171 !important;
+    color: #fff !important;
+    box-shadow: 0 0 16px rgba(239, 68, 68, 0.4) !important;
+    animation: busyPulse 1.5s infinite;
+  }
+  @keyframes busyPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+    50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+  }
+
+  .btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 7px; }
+
+  /* Bento Stats Grid */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+  }
+
+  .stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    backdrop-filter: blur(10px);
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+  .stat-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+
+  .stat-label { font-size: 11.5px; color: var(--muted); font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .stat-value { font-size: 24px; font-weight: 700; margin-top: 5px; letter-spacing: -0.02em; }
+  .stat-blue { color: #60a5fa; }
+  .stat-green { color: #4ade80; }
+  .stat-amber { color: #fbbf24; }
+  .stat-purple { color: #c084fc; }
+
+  /* Bento Cards */
+  .card {
+    background: linear-gradient(180deg, rgba(20, 28, 48, 0.82), rgba(13, 19, 34, 0.85));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    backdrop-filter: blur(12px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 6px 20px rgba(0, 0, 0, 0.18);
+  }
+
+  .card-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .card-sub { font-size: 11.5px; color: var(--muted); font-weight: 400; }
+
+  /* Log Box */
+  .log-box {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 12px;
+    height: 290px;
+    overflow-y: auto;
+    font-family: "Cascadia Code", "Consolas", monospace;
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: #cbd5e1;
+    user-select: text;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .log-line-ok { color: #4ade80; }
+  .log-line-warn { color: #fbbf24; }
+  .log-line-err { color: #f87171; }
+  .log-line-tag { color: #c084fc; }
+
+  /* Table & Search */
+  .search-bar { display: flex; gap: 8px; }
+  .input, textarea {
+    width: 100%;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.12s ease;
+    user-select: text;
+  }
+  .input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+  textarea { resize: vertical; min-height: 75px; line-height: 1.4; }
+
+  .table-wrap {
+    max-height: 380px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--bg-input);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th {
+    position: sticky; top: 0;
+    background: #10172a;
+    text-align: left;
+    padding: 10px 12px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  td { padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, 0.06); vertical-align: middle; }
+  tr:hover td { background: rgba(59, 130, 246, 0.05); }
+
+  .badge {
+    display: inline-block;
+    padding: 2.5px 8px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(59, 130, 246, 0.15);
+    color: #93c5fd;
+  }
+  .badge-dup { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+  .badge-priv { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
+
+  /* Settings Grid */
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+
+  .folder-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 10px;
+    max-height: 130px;
+    overflow-y: auto;
+  }
+  .folder-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  .folder-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Toggle Switch */
+  .toggle-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.06);
+  }
+  .toggle-row:last-child { border-bottom: none; }
+  .toggle-info strong { display: block; font-size: 12.5px; font-weight: 600; }
+  .toggle-info small { color: var(--muted); font-size: 11px; }
+
+  .switch { position: relative; width: 38px; height: 22px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; background: #334155; border-radius: 99px; cursor: pointer; transition: 0.2s;
+  }
+  .slider:before {
+    content: ""; position: absolute; height: 16px; width: 16px; left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: 0.2s;
+  }
+  input:checked + .slider { background: var(--accent); }
+  input:checked + .slider:before { transform: translateX(16px); }
+
+  /* Mode Pills */
+  .mode-pills {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+    gap: 7px;
+    margin-bottom: 10px;
+  }
+  .mode-pill {
+    padding: 9px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg-input);
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  .mode-pill.active { border-color: var(--accent); background: rgba(59, 130, 246, 0.15); }
+  .mode-pill strong { display: block; font-size: 12px; }
+  .mode-pill small { color: var(--muted); font-size: 10.5px; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 20px; right: 22px;
+    background: #1e293b; border: 1px solid var(--border-strong);
+    color: var(--text); padding: 11px 16px; border-radius: 10px;
+    font-size: 12.5px; font-weight: 500;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.4);
+    opacity: 0; transform: translateY(10px); pointer-events: none;
+    transition: all 0.2s ease; z-index: 999;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Bucket Strips & Ignore Chips */
+  .bucket-strip { display: flex; gap: 6px; flex-wrap: wrap; }
+  .bucket-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 11px; border-radius: 99px;
+    background: var(--bg-card); border: 1px solid var(--border);
+    color: var(--text); font-size: 11.5px; font-weight: 600;
+    cursor: pointer; transition: all 0.12s ease;
+  }
+  .bucket-chip:hover { border-color: var(--accent); background: rgba(59, 130, 246, 0.12); }
+  .bucket-chip.active { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: #fff; }
+  .bucket-count { padding: 1px 6px; border-radius: 99px; background: rgba(148, 163, 184, 0.15); font-size: 10.5px; color: var(--muted); }
+  .bucket-chip.active .bucket-count { background: rgba(255, 255, 255, 0.22); color: #fff; }
+
+  .ignore-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .ignore-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 9px 5px 11px; border-radius: 99px;
+    background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(99, 102, 241, 0.3);
+    color: #e2e8f0; font-size: 12px; font-weight: 600;
+  }
+  .ignore-chip-text { cursor: pointer; }
+  .ignore-chip-text:hover { text-decoration: underline; }
+  .ignore-chip-del {
+    border: none; background: rgba(239, 68, 68, 0.18); color: #fca5a5;
+    width: 16px; height: 16px; border-radius: 50%; font-size: 11px;
+    cursor: pointer; display: inline-grid; place-items: center;
+  }
+  .ignore-chip-del:hover { background: #ef4444; color: #fff; }
+  .ignore-add-wrap { display: inline-flex; align-items: center; gap: 5px; }
+  .ignore-add-input { width: 140px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 99px; padding: 5px 10px; color: var(--text); font-size: 12px; outline: none; }
+  .ignore-add-btn { width: 26px; height: 26px; border-radius: 50%; border: none; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; display: inline-grid; place-items: center; box-shadow: 0 3px 10px var(--accent-glow); }
+
+  /* Telemetry Bar */
+  .telemetry-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .tele-pill { background: var(--bg-input); border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; }
+  .tele-pill small { display: block; font-size: 10.5px; color: var(--muted); }
+  .tele-pill strong { display: block; font-size: 15px; font-weight: 700; margin-top: 2px; }
+  .progress-track { width: 100%; height: 7px; background: var(--bg-input); border-radius: 99px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px; }
+  .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--purple), var(--success)); border-radius: 99px; transition: width 0.3s ease; }
+
+  .empty-state { text-align: center; padding: 32px 14px; color: var(--muted); font-size: 12.5px; }
+
+  @media (max-width: 800px) {
+    .sidebar { width: 175px; min-width: 160px; padding: 12px 8px; }
+    .main { padding: 16px; }
+    .settings-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    body { flex-direction: column; overflow-y: auto; height: auto; min-height: 100vh; }
+    .sidebar { width: 100%; min-width: 0; border-right: none; border-bottom: 1px solid var(--border); padding: 10px; }
+    .nav { flex-direction: row; flex-wrap: wrap; }
+    .nav-btn { padding: 7px 9px; font-size: 12px; }
+    .sidebar-footer { flex-direction: row; align-items: center; justify-content: space-between; padding-top: 8px; }
+    .main { overflow-y: visible; }
+  }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" width="20" height="20">
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+        <path d="M12 10l1 2.2L15.2 13 13 13.8 12 16l-1-2.2L8.8 13l2.2-.8L12 10z" fill="white" stroke="none"/>
+      </svg>
+    </div>
+    <div>
+      <h1>AI Organizer</h1>
+      <span id="versionLabel">v3.0.0</span>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <button class="nav-btn active" onclick="switchPage('dashboard', this)" title="Dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      Dashboard
+    </button>
+    <button class="nav-btn" onclick="switchPage('organizer', this)" title="Folder Organizer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M12 11v6M9 14h6"/></svg>
+      Organizer
+    </button>
+    <button class="nav-btn" onclick="switchPage('search', this)" title="Search & History">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      Search
+    </button>
+    <button class="nav-btn" onclick="switchPage('duplicates', this)" title="Duplicates & Empty Folders">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+      Duplicates
+    </button>
+    <button class="nav-btn" onclick="switchPage('rules', this)" title="Rules & Destinations">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+      Rules
+    </button>
+    <button class="nav-btn" onclick="switchPage('cleanup', this)" title="Cleanup & Archive">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+      Cleanup
+    </button>
+    <button class="nav-btn" onclick="switchPage('settings', this)" title="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06-.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Settings
+    </button>
+    <button class="nav-btn" onclick="switchPage('apikey', this)" title="Gemini API Key">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+      API Key
+    </button>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="status-pill">
+      <div id="statusDot" class="dot"></div>
+      <span id="statusText">Connecting</span>
+    </div>
+    <button id="toggleRunBtn" class="btn btn-primary" style="justify-content:center; padding:7px 10px; font-size:12px;" onclick="toggleRunning()">
+      Pause
+    </button>
+  </div>
+</aside>
+
+<main class="main">
+
+  <!-- DASHBOARD -->
+  <section id="page-dashboard" class="page active">
+    <div class="page-header">
+      <div>
+        <h2>Dashboard</h2>
+        <p>Live overview &amp; telemetry</p>
+      </div>
+      <div class="btn-group">
+        <button id="btnScanDashboard" class="btn btn-primary btn-sm" onclick="scanNow()">⚡ Quick Scan</button>
+        <button class="btn btn-sm" onclick="undoLastMove()">↩ Undo</button>
+        <button class="btn btn-sm" onclick="openPrimaryFolder('')">Folder</button>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Organized
+        </div>
+        <div id="statTotal" class="stat-value stat-blue">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          Tracked Size
+        </div>
+        <div id="statBytes" class="stat-value stat-green">0 B</div>
+      </div>
+      <div class="stat-card" style="cursor:pointer;" onclick="jumpToBucket('Duplicates')" title="Click to view duplicates">
+        <div class="stat-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+          Duplicates
+        </div>
+        <div id="statDups" class="stat-value stat-amber">0</div>
+      </div>
+      <div class="stat-card" style="cursor:pointer;" onclick="jumpToBucket('Private')" title="Click to view vault">
+        <div class="stat-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Vault
+        </div>
+        <div id="statSens" class="stat-value stat-purple">0</div>
+      </div>
+    </div>
+
+    <div id="bucketStrip" class="bucket-strip"></div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Activity Feed</span>
+        <span class="card-sub">Tray active</span>
+      </div>
+      <div id="logBox" class="log-box">Waiting for activity...</div>
+    </div>
+  </section>
+
+  <!-- FOLDER ORGANIZER -->
+  <section id="page-organizer" class="page">
+    <div class="page-header">
+      <div>
+        <h2>Folder Organizer</h2>
+        <p>In-place Master Folder isolation</p>
+      </div>
+    </div>
+
+    <div class="settings-grid">
+      <div class="card">
+        <div class="card-title">
+          <span>Master Folder</span>
+          <span class="badge">In-Place</span>
+        </div>
+        <div class="help-banner" style="margin-bottom:10px; font-size:12px;">
+          Files stay strictly inside the selected folder.
+        </div>
+        <div class="btn-group">
+          <button id="btnMasterOrganize" class="btn btn-primary btn-sm" onclick="reorganizeAnyFolder()">📂 Choose &amp; Organize</button>
+          <button id="btnScanWatched" class="btn btn-sm" onclick="scanNow()">⚡ Scan Watched</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Undo &amp; Restore</span>
+          <span class="card-sub">Reversible</span>
+        </div>
+        <p class="card-sub" style="margin-bottom:10px;">Revert moves or restore all organized files.</p>
+        <div class="btn-group">
+          <button class="btn btn-sm" onclick="undoLastMove()">↩ Undo</button>
+          <button class="btn btn-danger btn-sm" onclick="undoAllMoves()">⏪ Restore All</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Progress Telemetry</span>
+        <span id="orgFolderSummary" class="card-sub">Idle</span>
+      </div>
+
+      <div id="masterTelemetry" style="display:none;">
+        <div class="telemetry-bar">
+          <div class="tele-pill"><small>Folders</small><strong id="teleFolders" style="color:#60a5fa;">0</strong></div>
+          <div class="tele-pill"><small>Organized</small><strong id="teleFiles" style="color:#4ade80;">0 / 0</strong></div>
+          <div class="tele-pill"><small>Active</small><strong id="teleActive" style="color:#f87171;">0</strong></div>
+          <div class="tele-pill"><small>Est. ETA</small><strong id="teleEta" style="color:#fbbf24;">--:--</strong></div>
+        </div>
+        <div class="progress-track"><div id="masterProgressFill" class="progress-fill"></div></div>
+      </div>
+
+      <div id="orgLogBox" class="log-box" style="height:210px;">Ready — select a Master Folder above.</div>
+    </div>
+  </section>
+
+  <!-- SEARCH & HISTORY -->
+  <section id="page-search" class="page">
+    <div class="page-header">
+      <div>
+        <h2>Search &amp; History</h2>
+        <p>Semantic search across AI tags</p>
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="clearAllHistory()">🗑️ Clear</button>
+    </div>
+
+    <div class="search-bar">
+      <input id="searchInput" class="input" placeholder="Search files, tags, categories..." onkeydown="if(event.key==='Enter') runSearch()" />
+      <button class="btn btn-primary btn-sm" onclick="runSearch()">Search</button>
+      <button class="btn btn-sm" onclick="activeBucketFilter=''; document.getElementById('searchInput').value=''; renderFilterPills(); runSearch()">Reset</button>
+    </div>
+
+    <div id="filterPills" class="bucket-strip"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Folder</th>
+            <th>Summary / Tags</th>
+            <th>Time</th>
+            <th style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody">
+          <tr><td colspan="5" class="empty-state">No files recorded.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- DUPLICATES & EMPTY -->
+  <section id="page-duplicates" class="page">
+    <div class="page-header">
+      <div>
+        <h2>Duplicates &amp; Empty Folders</h2>
+        <p id="dupSummary">Checking duplicates...</p>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-sm" onclick="loadDuplicates()">↻ Refresh</button>
+        <button class="btn btn-sm" onclick="useDefaultDuplicateFolder()">📂 Default</button>
+        <button class="btn btn-primary btn-sm" onclick="browseDuplicateFolder()">🔍 Browse</button>
+        <button class="btn btn-sm" onclick="removeEmptyFoldersInMother()">🧹 Empty Clean</button>
+        <button class="btn btn-danger btn-sm" onclick="recycleAllDups()">🗑️ Recycle All</button>
+      </div>
+    </div>
+
+    <div class="card" style="flex:1; display:flex; flex-direction:column;">
+      <div class="table-wrap" style="max-height:calc(100vh - 210px); flex:1;">
+        <table>
+          <thead>
+            <tr>
+              <th>Duplicate File</th>
+              <th>Type</th>
+              <th>Size</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="dupMgrBody">
+            <tr><td colspan="4" class="empty-state">No duplicates stored.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- RULES & DESTINATIONS -->
+  <section id="page-rules" class="page">
+    <div class="page-header">
+      <div>
+        <h2>Rules &amp; Destinations</h2>
+        <p>Output drive, custom AI rules &amp; filters</p>
+      </div>
+      <button class="btn btn-success btn-sm" onclick="saveSettings()">✔ Save</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:3px;">Output Destination</div>
+      <p class="card-sub" style="margin-bottom:8px;">Optional secondary drive.</p>
+      <div style="display:flex; gap:8px;">
+        <input id="optOutputFolder" class="input" placeholder="Default (watched folder)" />
+        <button class="btn btn-primary btn-sm" onclick="browseOutputFolder()">Browse</button>
+        <button class="btn btn-sm" onclick="document.getElementById('optOutputFolder').value=''">Clear</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:3px;">Custom AI Rules</div>
+      <p class="card-sub" style="margin-bottom:8px;">Highest priority sorting rules.</p>
+      <textarea id="optCustomRules" placeholder="- Put invoices in Finance"></textarea>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:3px;">
+        <span>Ignore Filters</span>
+        <span class="card-sub">Click to edit</span>
+      </div>
+      <p class="card-sub" style="margin-bottom:10px;">Extensions or folder names skipped.</p>
+      <div class="ignore-bar">
+        <div id="ignoreChips" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+        <div class="ignore-add-wrap">
+          <input id="ignoreNewInput" class="ignore-add-input" placeholder="Add (e.g. .psd)" onkeydown="if(event.key==='Enter') addIgnoreChip()" />
+          <button class="ignore-add-btn" onclick="addIgnoreChip()">+</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="page-settings" class="page">
+    <div class="page-header">
+      <div>
+        <h2>Settings</h2>
+        <p>Watched folders, buckets &amp; options</p>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-sm" onclick="exportSettings()">⬆ Export</button>
+        <button class="btn btn-sm" onclick="importSettings()">⬇ Import</button>
+        <button class="btn btn-success btn-sm" onclick="saveSettings()">✔ Save</button>
+      </div>
+    </div>
+
+    <div class="settings-grid">
+      <div class="card">
+        <div class="card-title">
+          <span>Watched Folders</span>
+          <button class="btn btn-primary btn-sm" onclick="addWatchFolder()">+ Add</button>
+        </div>
+        <div id="folderList" class="folder-list"></div>
+
+        <div class="card-title" style="margin-top:10px;">File Buckets <span class="card-sub">(click to toggle)</span></div>
+        <div id="bucketToggleStrip" class="bucket-strip" style="margin-bottom:10px;"></div>
+
+        <div class="card-title" style="margin-top:8px;">Mode</div>
+        <div class="mode-pills">
+          <div id="modeType" class="mode-pill active" onclick="setMode('type', true)"><strong>Standard</strong><small>Images/Cat/</small></div>
+          <div id="modeProject" class="mode-pill" onclick="setMode('project', true)"><strong>Projects</strong><small>Images/Proj/</small></div>
+        </div>
+
+        <div class="card-title" style="margin-top:8px;">Speed</div>
+        <div class="mode-pills" style="grid-template-columns:1fr 1fr 1fr;">
+          <div id="speedEco" class="mode-pill" onclick="setSpeed('eco', true)"><strong>Eco</strong><small>2 threads</small></div>
+          <div id="speedBalanced" class="mode-pill" onclick="setSpeed('balanced', true)"><strong>Balanced</strong><small>4 threads</small></div>
+          <div id="speedTurbo" class="mode-pill active" onclick="setSpeed('turbo', true)"><strong>Turbo ⚡</strong><small>6 threads</small></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Automation &amp; Safety</div>
+        <div class="toggle-row">
+          <div class="toggle-info"><strong>AI Smart Rename</strong><small>Clean cryptic filenames</small></div>
+          <label class="switch"><input id="optRename" type="checkbox" onchange="quickToggle('smart_rename', this.checked, 'Smart Rename')" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-info"><strong>Duplicate Guard</strong><small>Move dups to Duplicates/</small></div>
+          <label class="switch"><input id="optDup" type="checkbox" onchange="quickToggle('detect_duplicates', this.checked, 'Duplicate Guard')" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-info"><strong>Private Vault</strong><small>Isolate NID, bank &amp; tax</small></div>
+          <label class="switch"><input id="optVault" type="checkbox" onchange="quickToggle('sensitive_vault', this.checked, 'Private Vault')" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-info"><strong>Desktop Toasts</strong><small>Notify on auto-sort</small></div>
+          <label class="switch"><input id="optToast" type="checkbox" onchange="quickToggle('toast_notifications', this.checked, 'Desktop Toasts')" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-info"><strong>Offline Fallback</strong><small>Sort by type when offline</small></div>
+          <label class="switch"><input id="optOffline" type="checkbox" onchange="quickToggle('offline_fallback', this.checked, 'Offline Fallback')" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-info"><strong>Startup</strong><small>Launch in Tray</small></div>
+          <label class="switch"><input id="optAutoStart" type="checkbox" onchange="quickToggle('auto_start', this.checked, 'Startup')" /><span class="slider"></span></label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CLEANUP & ARCHIVE -->
+  <section id="page-cleanup" class="page">
+    <div class="page-header">
+      <div>
+        <h2>Cleanup &amp; Cold Archive</h2>
+        <p>Reclaim disk space safely</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Old Installers &amp; Archives (30+ Days)</span>
+        <div class="btn-group">
+          <button class="btn btn-primary btn-sm" onclick="scanCleanup()">Scan</button>
+          <button class="btn btn-danger btn-sm" onclick="recycleCleanup()">Recycle All</button>
+        </div>
+      </div>
+      <p id="cleanupSummary" class="card-sub" style="margin-bottom:8px;">Click Scan to check old setup files.</p>
+      <div class="table-wrap" style="max-height:220px;">
+        <table>
+          <thead><tr><th>File</th><th>Size</th><th>Location</th></tr></thead>
+          <tbody id="cleanupBody">
+            <tr><td colspan="3" class="empty-state">No scan run yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Timeline Cold Archive (60+ Days)</span>
+        <button class="btn btn-sm" onclick="runArchive()">Archive Cold Files</button>
+      </div>
+      <p class="card-sub">Moves untouched files into <code>Archive/&lt;Year&gt;/&lt;Bucket&gt;/</code>.</p>
+    </div>
+  </section>
+
+  <!-- API KEY -->
+  <section id="page-apikey" class="page">
+    <div class="page-header">
+      <div>
+        <h2>API Key</h2>
+        <p>Gemini API Key management</p>
+      </div>
+      <span id="apiKeyStatusBadge" class="badge" style="padding:6px 12px; font-size:12px;">● Active</span>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:4px;">Gemini API Key</div>
+      <p class="card-sub" style="margin-bottom:10px;">Required for AI classification.</p>
+      <div style="display:flex; gap:8px; margin-bottom:12px;">
+        <input id="optApiKey" type="password" class="input" placeholder="Paste Gemini API Key" />
+        <button class="btn btn-sm" onclick="toggleKeyVis()">Show</button>
+        <button id="testKeyBtn" class="btn btn-sm" onclick="testKey()">Test</button>
+      </div>
+      <div class="btn-group">
+        <button id="replaceKeyBtn" class="btn btn-primary btn-sm" onclick="replaceApiKey()">✔ Verify &amp; Save</button>
+        <button class="btn btn-danger btn-sm" onclick="removeApiKey()">Remove</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+let currentConfig = {};
+let watchFolders = [];
+let ignoreKeys = ['.iso', '.torrent'];
+let organizeMode = 'type';
+let speedMode = 'turbo';
+let enabledBuckets = {};
+let isRunning = false;
+let activeBucketFilter = '';
+let localEtaSeconds = 0;
+let masterActiveNow = false;
+let lastNotifId = 0;
+let lastStateHash = '';
+const ALL_BUCKETS = ['Images', 'Videos', 'Audio', 'Documents', 'Archives', 'Software', 'Design', 'Code'];
+const FILTER_BUCKETS = ['', ...ALL_BUCKETS, 'Duplicates', 'Private'];
+
+function formatCountdown(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(mins).padStart(2, '0')}m ${String(rem).padStart(2, '0')}s`;
+}
+
+setInterval(() => {
+  if (masterActiveNow && localEtaSeconds > 0) {
+    localEtaSeconds -= 1;
+    const el = document.getElementById('teleEta');
+    if (el) el.textContent = formatCountdown(localEtaSeconds);
+  }
+}, 1000);
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+async function api(path, method = 'GET', body = null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body !== null) opts.body = JSON.stringify(body);
+  const res = await fetch(path, opts);
+  return await res.json();
+}
+
+function switchPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name === 'search') runSearch();
+  if (name === 'duplicates') loadDuplicates();
+}
+
+async function setSpeed(m, immediate = false) {
+  speedMode = m;
+  document.getElementById('speedEco').classList.toggle('active', m === 'eco');
+  document.getElementById('speedBalanced').classList.toggle('active', m === 'balanced');
+  document.getElementById('speedTurbo').classList.toggle('active', m === 'turbo');
+  if (immediate) {
+    await api('/api/quick-setting', 'POST', { key: 'speed_mode', value: m });
+    showToast(`Speed: ${m.toUpperCase()}`);
+  }
+}
+
+function renderBucketToggles() {
+  const el = document.getElementById('bucketToggleStrip');
+  if (!el) return;
+  el.innerHTML = ALL_BUCKETS.map(b => {
+    const on = enabledBuckets[b] !== false;
+    return `<button class="bucket-chip ${on ? 'active' : ''}" onclick="toggleBucket('${b}')">${on ? '✔ ' : '✖ '}${b}</button>`;
+  }).join('');
+}
+
+async function toggleBucket(bucket) {
+  const next = !(enabledBuckets[bucket] !== false);
+  enabledBuckets[bucket] = next;
+  renderBucketToggles();
+  await api('/api/toggle-bucket', 'POST', { bucket, enabled: next });
+  showToast(`${bucket}: ${next ? 'ON' : 'OFF'}`);
+}
+
+async function browseOutputFolder() {
+  const res = await api('/api/browse-folder', 'POST', { title: 'Select Output Destination' });
+  if (res.folder) document.getElementById('optOutputFolder').value = res.folder;
+}
+
+async function exportSettings() {
+  const res = await api('/api/export-settings', 'POST');
+  showToast(res.message);
+}
+
+async function importSettings() {
+  const res = await api('/api/import-settings', 'POST');
+  showToast(res.message);
+  if (res.ok) {
+    await loadConfigUI();
+    await loadState();
+  }
+}
+
+let activeDupDir = '';
+
+async function loadDuplicates() {
+  const qs = activeDupDir ? ('?dir=' + encodeURIComponent(activeDupDir)) : '';
+  const dRes = await api('/api/duplicates' + qs);
+  const label = activeDupDir ? `Custom` : `Default`;
+  document.getElementById('dupSummary').textContent =
+    `${dRes.count || 0} duplicate(s) • ${dRes.total_fmt || '0 B'} (${label})`;
+  const dBody = document.getElementById('dupMgrBody');
+  if (!dRes.items || !dRes.items.length) {
+    dBody.innerHTML = '<tr><td colspan="4" class="empty-state">No duplicate files found.</td></tr>';
+    return;
+  }
+  dBody.innerHTML = dRes.items.map(d => {
+    const safePath = d.path.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return `<tr>
+      <td><strong>${d.name.replace(/</g,'&lt;')}</strong></td>
+      <td><span class="badge badge-dup">${d.bucket}</span></td>
+      <td style="color:#94a3b8; white-space:nowrap;">${d.size_fmt}</td>
+      <td style="text-align:right; white-space:nowrap;">
+        <button class="btn btn-sm" onclick="dupAction('${safePath}', 'open')">Open</button>
+        <button class="btn btn-sm" onclick="dupAction('${safePath}', 'reveal')">Folder</button>
+        <button class="btn btn-danger btn-sm" onclick="recycleSingleDup('${safePath}')">Recycle</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function useDefaultDuplicateFolder() {
+  activeDupDir = '';
+  await loadDuplicates();
+  showToast('Loaded Default Duplicates');
+}
+
+async function browseDuplicateFolder() {
+  const res = await api('/api/browse-folder', 'POST', { title: 'Select Duplicates Folder' });
+  if (!res.folder) return;
+  activeDupDir = res.folder;
+  await loadDuplicates();
+  showToast('Loaded custom duplicates folder');
+}
+
+async function removeEmptyFoldersInMother() {
+  const scan = await api('/api/empty-folders-scan', 'POST');
+  if (scan.cancelled) return;
+  if (!scan.ok) return showToast('Could not scan folder.');
+  if (!scan.count) return showToast('✔ No empty child folders found.');
+  const ok = confirm(`Remove ${scan.count} empty child folder(s) inside:\n${scan.folder}?`);
+  if (!ok) return;
+  const res = await api('/api/empty-folders-remove', 'POST', { folder: scan.folder });
+  showToast(res.message);
+}
+
+async function dupAction(path, action) {
+  const res = await api('/api/duplicate-action', 'POST', { path, action });
+  if (res.message) showToast(res.message);
+}
+
+async function recycleSingleDup(path) {
+  const res = await api('/api/duplicates-recycle', 'POST', { path });
+  showToast(res.message);
+  loadDuplicates();
+  loadState();
+}
+
+async function recycleAllDups() {
+  if (!confirm('Send all duplicates to Recycle Bin?')) return;
+  const res = await api('/api/duplicates-recycle', 'POST', { dir: activeDupDir });
+  showToast(res.message);
+  loadDuplicates();
+  loadState();
+}
+
+function updateKeyBadge(hasKey) {
+  const b = document.getElementById('apiKeyStatusBadge');
+  if (!b) return;
+  b.textContent = hasKey ? '● Active' : '● No Key';
+  b.style.background = hasKey ? 'rgba(34, 197, 94, 0.16)' : 'rgba(239, 68, 68, 0.18)';
+  b.style.color = hasKey ? '#4ade80' : '#fca5a5';
+}
+
+async function replaceApiKey() {
+  const key = document.getElementById('optApiKey').value.trim();
+  if (!key) return showToast('Enter API Key first.');
+  const btn = document.getElementById('replaceKeyBtn');
+  btn.textContent = 'Verifying...';
+  btn.disabled = true;
+  const res = await api('/api/replace-key', 'POST', { api_key: key });
+  btn.textContent = '✔ Verify & Save';
+  btn.disabled = false;
+  showToast(res.message);
+  if (res.ok) {
+    updateKeyBadge(true);
+    await loadState();
+  }
+}
+
+async function removeApiKey() {
+  if (!confirm('Remove Gemini API Key? Organizer will pause.')) return;
+  await api('/api/remove-key', 'POST');
+  document.getElementById('optApiKey').value = '';
+  updateKeyBadge(false);
+  showToast('API Key removed.');
+  await loadState();
+}
+
+async function setMode(m, immediate = false) {
+  organizeMode = m;
+  document.getElementById('modeType').classList.toggle('active', m === 'type');
+  document.getElementById('modeProject').classList.toggle('active', m === 'project');
+  if (immediate) {
+    await api('/api/quick-setting', 'POST', { key: 'organize_mode', value: m });
+    showToast(m === 'project' ? 'Smart Projects: ON' : 'Standard Mode: ON');
+  }
+}
+
+async function quickToggle(key, value, label) {
+  const res = await api('/api/quick-setting', 'POST', { key, value });
+  if (res.ok) showToast(`${label}: ${value ? 'ON' : 'OFF'}`);
+}
+
+function renderFilterPills() {
+  const el = document.getElementById('filterPills');
+  if (!el) return;
+  el.innerHTML = FILTER_BUCKETS.map(b => {
+    const label = b || 'All';
+    const cls = b === activeBucketFilter ? 'bucket-chip active' : 'bucket-chip';
+    return `<button class="${cls}" onclick="selectBucketFilter('${b}')">${label}</button>`;
+  }).join('');
+}
+
+function selectBucketFilter(b) {
+  activeBucketFilter = b;
+  renderFilterPills();
+  runSearch();
+}
+
+function jumpToBucket(b) {
+  activeBucketFilter = b;
+  renderFilterPills();
+  switchPage('search', document.querySelectorAll('.nav-btn')[2]);
+}
+
+function renderIgnoreChips() {
+  const wrap = document.getElementById('ignoreChips');
+  if (!wrap) return;
+  wrap.innerHTML = ignoreKeys.map((k, idx) => {
+    const safe = k.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    return `<span class="ignore-chip">
+      <span class="ignore-chip-text" onclick="editIgnoreChip(${idx})">${safe}</span>
+      <button class="ignore-chip-del" onclick="removeIgnoreChip(${idx})">×</button>
+    </span>`;
+  }).join('');
+}
+
+async function syncIgnoreKeys() {
+  renderIgnoreChips();
+  await api('/api/quick-setting', 'POST', { key: 'ignore_patterns', value: ignoreKeys.join(', ') });
+}
+
+async function addIgnoreChip() {
+  const inp = document.getElementById('ignoreNewInput');
+  const val = (inp.value || '').trim();
+  if (!val) return;
+  if (!ignoreKeys.includes(val)) {
+    ignoreKeys.push(val);
+    await syncIgnoreKeys();
+    showToast(`Added: ${val}`);
+  }
+  inp.value = '';
+}
+
+async function editIgnoreChip(idx) {
+  const cur = ignoreKeys[idx];
+  const updated = prompt('Edit ignore key:', cur);
+  if (updated === null) return;
+  const clean = updated.trim();
+  if (!clean) { await removeIgnoreChip(idx); return; }
+  ignoreKeys[idx] = clean;
+  await syncIgnoreKeys();
+}
+
+async function removeIgnoreChip(idx) {
+  ignoreKeys.splice(idx, 1);
+  await syncIgnoreKeys();
+}
+
+function renderFolders() {
+  const list = document.getElementById('folderList');
+  list.innerHTML = '';
+  watchFolders.forEach((f, idx) => {
+    const row = document.createElement('div');
+    row.className = 'folder-item';
+    row.innerHTML = `<span title="${f}">${f}</span>` +
+      (watchFolders.length > 1 ? `<button class="btn btn-danger btn-sm" onclick="removeFolder(${idx})">Remove</button>` : '');
+    list.appendChild(row);
+  });
+}
+
+function removeFolder(idx) {
+  if (watchFolders.length <= 1) return;
+  watchFolders.splice(idx, 1);
+  renderFolders();
+}
+
+async function addWatchFolder() {
+  const res = await api('/api/browse-folder', 'POST');
+  if (res.folder && !watchFolders.includes(res.folder)) {
+    watchFolders.push(res.folder);
+    renderFolders();
+  }
+}
+
+function toggleKeyVis() {
+  const inp = document.getElementById('optApiKey');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+async function testKey() {
+  const key = document.getElementById('optApiKey').value.trim();
+  if (!key) return showToast('Enter API key first.');
+  const btn = document.getElementById('testKeyBtn');
+  btn.textContent = '...';
+  btn.disabled = true;
+  const res = await api('/api/test-key', 'POST', { api_key: key });
+  btn.textContent = 'Test';
+  btn.disabled = false;
+  showToast(res.message);
+}
+
+async function loadState() {
+  const st = await api('/api/state');
+  isRunning = st.running;
+
+  // Zero-flicker diff check
+  const stateHash = JSON.stringify([st.running, st.paused, st.stats, st.busy, st.master_progress, st.last_notification]);
+  const statsChanged = stateHash !== lastStateHash;
+  lastStateHash = stateHash;
+
+  if (statsChanged) {
+    const dot = document.getElementById('statusDot');
+    const txt = document.getElementById('statusText');
+    const btn = document.getElementById('toggleRunBtn');
+    dot.className = 'dot ' + (st.running ? 'running' : 'paused');
+    txt.textContent = st.running ? 'Active' : 'Paused';
+    btn.textContent = st.running ? 'Pause' : 'Resume';
+
+    const busy = st.busy || {};
+    const mBtn = document.getElementById('btnMasterOrganize');
+    if (mBtn) {
+      mBtn.classList.toggle('btn-busy', !!busy.master);
+      mBtn.textContent = busy.master ? `🔴 Organizing (${busy.master_remaining || 0})` : '📂 Choose & Organize';
+    }
+    const sBtn1 = document.getElementById('btnScanWatched');
+    if (sBtn1) {
+      sBtn1.classList.toggle('btn-busy', !!busy.scan);
+      sBtn1.textContent = busy.scan ? `🔴 Scanning` : '⚡ Scan Watched';
+    }
+    const sBtn2 = document.getElementById('btnScanDashboard');
+    if (sBtn2) {
+      sBtn2.classList.toggle('btn-busy', !!busy.scan);
+      sBtn2.textContent = busy.scan ? `🔴 Scanning` : '⚡ Quick Scan';
+    }
+
+    const mp = st.master_progress || {};
+    const teleWrap = document.getElementById('masterTelemetry');
+    const sumEl = document.getElementById('orgFolderSummary');
+    if (teleWrap && mp.total_files > 0) {
+      teleWrap.style.display = 'block';
+      masterActiveNow = !!mp.active;
+      const pct = Math.min(100, Math.round((mp.completed_files / mp.total_files) * 100));
+      document.getElementById('teleFolders').textContent = mp.total_folders;
+      document.getElementById('teleFiles').textContent = `${mp.completed_files}/${mp.total_files} (${pct}%)`;
+      document.getElementById('teleActive').textContent = mp.active ? `${mp.in_progress}` : '0';
+      document.getElementById('masterProgressFill').style.width = `${pct}%`;
+
+      if (mp.active) {
+        if (st.paused) {
+          masterActiveNow = false;
+          document.getElementById('teleEta').textContent = `Paused`;
+        } else {
+          if (Math.abs(localEtaSeconds - (mp.eta_seconds || 0)) > 3 || localEtaSeconds === 0) {
+            localEtaSeconds = mp.eta_seconds || 0;
+          }
+          document.getElementById('teleEta').textContent = formatCountdown(localEtaSeconds);
+        }
+        if (sumEl) sumEl.textContent = `${mp.folder} • ${mp.total_files} files`;
+      } else if (mp.done) {
+        localEtaSeconds = 0;
+        document.getElementById('teleEta').textContent = 'Done';
+        if (sumEl) sumEl.textContent = `Done: ${mp.folder}`;
+      }
+    }
+
+    if (st.last_notification && st.last_notification.id > lastNotifId) {
+      lastNotifId = st.last_notification.id;
+      showToast(`${st.last_notification.title}: ${st.last_notification.message}`);
+    }
+
+    document.getElementById('statTotal').textContent = st.stats.total_files;
+    document.getElementById('statBytes').textContent = st.stats.total_bytes_fmt;
+    document.getElementById('statDups').textContent = st.stats.duplicates;
+    document.getElementById('statSens').textContent = st.stats.sensitive;
+
+    const strip = document.getElementById('bucketStrip');
+    if (strip && st.stats.buckets) {
+      const map = {};
+      st.stats.buckets.forEach(b => map[b.bucket] = b.cnt);
+      strip.innerHTML = ALL_BUCKETS.map(name =>
+        `<button class="bucket-chip" onclick="jumpToBucket('${name}')">${name} <span class="bucket-count">${map[name] || 0}</span></button>`
+      ).join('');
+    }
+  }
+
+  // Always append/update log box smoothly without flicker
+  const htmlLogs = (st.logs || []).map(line => {
+    const safe = line.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    if (safe.includes('[ERROR]')) return `<div class="log-line-err">${safe}</div>`;
+    if (safe.includes('[WARNING]')) return `<div class="log-line-warn">${safe}</div>`;
+    if (safe.includes('[PRIVATE VAULT]') || safe.includes('[DUPLICATE]') || safe.includes('[RULE BREAK') || safe.includes('[RE-ORGANIZE]')) return `<div class="log-line-tag">${safe}</div>`;
+    if (safe.includes('Moved ')) return `<div class="log-line-ok">${safe}</div>`;
+    return `<div>${safe}</div>`;
+  }).join('') || 'Waiting for activity...';
+
+  ['logBox', 'orgLogBox'].forEach(id => {
+    const box = document.getElementById(id);
+    if (!box) return;
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 35;
+    if (box.innerHTML !== htmlLogs) {
+      box.innerHTML = htmlLogs;
+      if (atBottom) box.scrollTop = box.scrollHeight;
+    }
+  });
+}
+
+async function loadConfigUI() {
+  const cfg = await api('/api/config');
+  currentConfig = cfg;
+  watchFolders = [...(cfg.watch_folders || [])];
+  enabledBuckets = Object.assign({}, cfg.enabled_buckets || {});
+  renderFolders();
+  renderBucketToggles();
+  setMode(cfg.organize_mode || 'type');
+  setSpeed(cfg.speed_mode || 'turbo');
+  document.getElementById('optOutputFolder').value = cfg.output_folder || '';
+  updateKeyBadge(!!(cfg.api_key && cfg.api_key.trim()));
+  document.getElementById('optRename').checked = !!cfg.smart_rename;
+  document.getElementById('optDup').checked = !!cfg.detect_duplicates;
+  document.getElementById('optVault').checked = !!cfg.sensitive_vault;
+  document.getElementById('optToast').checked = !!cfg.toast_notifications;
+  document.getElementById('optOffline').checked = !!cfg.offline_fallback;
+  document.getElementById('optAutoStart').checked = !!cfg.auto_start;
+  ignoreKeys = String(cfg.ignore_patterns || '.iso, .torrent').split(',').map(s => s.trim()).filter(Boolean);
+  renderIgnoreChips();
+  document.getElementById('optCustomRules').value = cfg.custom_rules || '';
+  document.getElementById('optApiKey').value = cfg.api_key || '';
+}
+
+async function saveSettings() {
+  const payload = {
+    api_key: document.getElementById('optApiKey').value.trim(),
+    watch_folders: watchFolders,
+    output_folder: document.getElementById('optOutputFolder').value.trim(),
+    organize_mode: organizeMode,
+    speed_mode: speedMode,
+    smart_rename: document.getElementById('optRename').checked,
+    detect_duplicates: document.getElementById('optDup').checked,
+    sensitive_vault: document.getElementById('optVault').checked,
+    toast_notifications: document.getElementById('optToast').checked,
+    offline_fallback: document.getElementById('optOffline').checked,
+    auto_start: document.getElementById('optAutoStart').checked,
+    ignore_patterns: ignoreKeys.join(', '),
+    custom_rules: document.getElementById('optCustomRules').value.trim(),
+  };
+  const res = await api('/api/config', 'POST', payload);
+  showToast(res.ok ? '✔ Settings saved!' : '✖ ' + res.message);
+  await loadState();
+}
+
+async function toggleRunning() {
+  const res = await api('/api/toggle', 'POST');
+  showToast(res.running ? 'Resumed' : 'Paused');
+  await loadState();
+}
+
+async function scanNow() {
+  const res = await api('/api/scan-now', 'POST');
+  showToast(res.message);
+  await loadState();
+}
+
+async function reorganizeAnyFolder() {
+  const pick = await api('/api/reorganize-pick', 'POST');
+  if (pick.cancelled) return;
+  if (!pick.ok) return showToast(pick.message || 'Could not pick folder.');
+  if (!pick.count) return showToast('No supported files found.');
+  const ok = confirm(`Re-organize ${pick.count} file(s) strictly inside:\n${pick.folder}?`);
+  if (!ok) return;
+  const res = await api('/api/reorganize-confirm', 'POST', { folder: pick.folder });
+  showToast(res.message);
+  await loadState();
+}
+
+async function undoAllMoves() {
+  if (!confirm('Restore ALL organized files to original locations?')) return;
+  const res = await api('/api/undo-all', 'POST');
+  showToast(res.message);
+  await loadState();
+  runSearch();
+}
+
+async function openPrimaryFolder(subfolder = '') {
+  await api('/api/open-folder', 'POST', { subfolder });
+}
+
+async function undoLastMove() {
+  const res = await api('/api/undo-last', 'POST');
+  showToast(res.message);
+  await loadState();
+  runSearch();
+}
+
+async function clearAllHistory() {
+  if (!confirm('Clear history records?')) return;
+  const res = await api('/api/clear-history', 'POST');
+  showToast(res.message);
+  await loadState();
+  runSearch();
+}
+
+async function runSearch() {
+  const q = document.getElementById('searchInput').value.trim();
+  const res = await api('/api/search?q=' + encodeURIComponent(q));
+  const tbody = document.getElementById('historyBody');
+  let items = res.items || [];
+  if (activeBucketFilter) items = items.filter(it => it.bucket === activeBucketFilter);
+  if (!items.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No matching files found.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = items.map(it => {
+    const bClass = it.is_duplicate ? 'badge badge-dup' : (it.is_sensitive ? 'badge badge-priv' : 'badge');
+    const safeName = (it.filename || '').replace(/</g, '&lt;');
+    const safeDesc = ((it.reason || it.tags || '')).replace(/</g, '&lt;');
+    return `<tr>
+      <td><strong>${safeName}</strong></td>
+      <td><span class="${bClass}">${it.bucket}/${it.category}</span></td>
+      <td style="color:#94a3b8;">${safeDesc}</td>
+      <td style="color:#94a3b8; white-space:nowrap;">${it.time_str}</td>
+      <td style="text-align:right; white-space:nowrap;">
+        <button class="btn btn-sm" onclick="fileAction(${it.id}, 'open')">Open</button>
+        <button class="btn btn-sm" onclick="fileAction(${it.id}, 'reveal')">Folder</button>
+        <button class="btn btn-sm" onclick="fileAction(${it.id}, 'undo')">Undo</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function fileAction(id, action) {
+  const res = await api('/api/history-action', 'POST', { id, action });
+  if (res.message) showToast(res.message);
+  if (action === 'undo') {
+    await loadState();
+    runSearch();
+  }
+}
+
+async function scanCleanup() {
+  const res = await api('/api/cleanup-scan', 'POST');
+  document.getElementById('cleanupSummary').textContent = res.summary;
+  const tbody = document.getElementById('cleanupBody');
+  if (!res.items.length) {
+    tbody.innerHTML = '<tr><td colspan="3" class="empty-state">No old files found (30+ days).</td></tr>';
+    return;
+  }
+  tbody.innerHTML = res.items.map(i => `<tr>
+    <td><strong>${i.name.replace(/</g,'&lt;')}</strong></td>
+    <td>${i.size_fmt}</td>
+    <td style="color:#94a3b8;">${i.parent.replace(/</g,'&lt;')}</td>
+  </tr>`).join('');
+}
+
+async function recycleCleanup() {
+  const res = await api('/api/cleanup-recycle', 'POST');
+  showToast(res.message);
+  scanCleanup();
+}
+
+async function runArchive() {
+  const res = await api('/api/cold-archive', 'POST');
+  showToast(res.message);
+  await loadState();
+}
+
+(async () => {
+  renderFilterPills();
+  await loadConfigUI();
+  await loadState();
+  setInterval(loadState, 2000);
+})();
+</script>
+</body>
+</html>
