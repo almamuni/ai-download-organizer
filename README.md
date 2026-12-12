@@ -27,7 +27,7 @@ New here? Start with the step-by-step guide (Bengali):
 
 ## Installation
 
-1. Download **AI-Download-Organizer-Setup-v2.9.0.exe** from this repository.
+1. Download **[AI-Download-Organizer-Setup-v2.9.0.exe](https://github.com/almamuni/ai-download-organizer/releases/download/v2.9.0/AI-Download-Organizer-Setup-v2.9.0.exe)** from the [latest release](https://github.com/almamuni/ai-download-organizer/releases/latest).
 2. Run the installer — no Admin permission needed.
 3. Paste your **Gemini API key** (free from Google AI Studio). It is verified live before setup continues.
 4. Choose your watch folder (default: Downloads) and options, then click **Install Now**.
